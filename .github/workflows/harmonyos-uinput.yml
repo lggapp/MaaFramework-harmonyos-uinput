@@ -1,0 +1,106 @@
+name: harmonyos-uinput
+
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - 'main'
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    test-harmonyos:
+        # Offline contract tests for the HarmonyOS control unit: fake hdc, real
+        # MaaTasker, no device and no ONNX model.
+        runs-on: windows-2025
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup Windows SDK
+              uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
+              with:
+                  sdk-version: 26100
+
+            - name: Bootstrap MaaDeps
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: python tools/maadeps-download.py x64-windows
+
+            - name: Configure
+              run: >
+                  cmake -S . -B build -A x64
+                  -DCMAKE_SYSTEM_VERSION=10.0.26100.0
+                  -DMAADEPS_TRIPLET=maa-x64-windows
+                  -DWITH_IOS_CONTROLLER=OFF
+                  -DWITH_ADB_CONTROLLER=OFF
+                  -DWITH_BROWSER_CONTROLLER=OFF
+                  -DWITH_PLAYCOVER_CONTROLLER=OFF
+                  -DWITH_MACOS_CONTROLLER=OFF
+                  -DWITH_LINUX_CONTROLLER=OFF
+                  -DWITH_NODEJS_BINDING=OFF
+                  -DWITH_QUICKJS_BINDING=OFF
+                  -DWITH_DBG_CONTROLLER=ON
+                  -DBUILD_PIPELINE_TESTING=ON
+                  -DBUILD_HARMONYOS_TEST=ON
+
+            - name: Build
+              run: cmake --build build --config Debug --parallel 8
+
+            - name: Run HarmonyOS offline tests
+              run: ctest --test-dir build -C Debug -R '^MaaHarmonyOS' --output-on-failure --no-tests=error --timeout 300
+
+    build-windows:
+        needs: test-harmonyos
+        runs-on: windows-2025
+        strategy:
+            matrix:
+                arch: [x64, arm64]
+            fail-fast: false
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup Windows SDK
+              uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
+              with:
+                  sdk-version: 26100
+
+            - name: Bootstrap MaaDeps
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: python tools/maadeps-download.py ${{ matrix.arch }}-windows
+
+            - name: Configure
+              run: >
+                  cmake -S . -B build -A ${{ matrix.arch == 'x64' && 'x64' || 'ARM64' }}
+                  -DCMAKE_SYSTEM_VERSION=10.0.26100.0
+                  -DMAADEPS_TRIPLET=maa-${{ matrix.arch }}-windows
+                  -DWITH_IOS_CONTROLLER=OFF
+                  -DWITH_ADB_CONTROLLER=OFF
+                  -DWITH_BROWSER_CONTROLLER=OFF
+                  -DWITH_PLAYCOVER_CONTROLLER=OFF
+                  -DWITH_MACOS_CONTROLLER=OFF
+                  -DWITH_LINUX_CONTROLLER=OFF
+                  -DWITH_NODEJS_BINDING=OFF
+                  -DWITH_QUICKJS_BINDING=OFF
+
+            - name: Build
+              run: cmake --build build --config Release --parallel 8
+
+            - name: Install
+              run: cmake --install build --prefix install --config Release
+
+            - name: Assert HarmonyOS artifacts
+              shell: bash
+              run: |
+                  set -e
+                  ls -R install/bin | head -50
+                  test -f install/bin/MaaFramework.dll
+                  test -f install/bin/MaaHarmonyOSControlUnit.dll
+                  echo "MaaFramework.dll and MaaHarmonyOSControlUnit.dll are both present"
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: MaaFramework-harmonyos-win-${{ matrix.arch }}
+                  path: install
