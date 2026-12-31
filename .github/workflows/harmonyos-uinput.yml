@@ -42,7 +42,6 @@ jobs:
                   -DWITH_NODEJS_BINDING=OFF
                   -DWITH_QUICKJS_BINDING=OFF
                   -DWITH_DBG_CONTROLLER=ON
-                  -DBUILD_PIPELINE_TESTING=ON
                   -DBUILD_HARMONYOS_TEST=ON
 
             - name: Build

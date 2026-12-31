@@ -58,6 +58,15 @@ multi-finger stay negative, and every command assertion now matches the committe
 
 Artifacts: `MaaFramework-harmonyos-win-x64`, `MaaFramework-harmonyos-win-arm64`.
 
+## Snapshot scope
+
+Only `source/MaaUtils` is vendored; the other upstream submodules are absent, and the
+workflow turns off every feature that needs them (`WITH_IOS_CONTROLLER`,
+`WITH_BROWSER_CONTROLLER`, `WITH_QUICKJS_BINDING`, `WITH_ADB_CONTROLLER`, the bindings) so
+`tools/maadeps-download.py` is the only bootstrap step. `BUILD_PIPELINE_TESTING` is also off:
+it pulls in `test/TestingDataSet`, a separate data repository that this patch does not need —
+the HarmonyOS suite carries its own pipeline JSON.
+
 ## Not covered
 
 - No real HarmonyOS device was used: the fake hdc asserts the command strings, not the
