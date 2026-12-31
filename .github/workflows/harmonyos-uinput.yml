@@ -51,7 +51,8 @@ jobs:
               run: ctest --test-dir build -C Debug -R '^MaaHarmonyOS' --output-on-failure --no-tests=error --timeout 300
 
     build-windows:
-        needs: test-harmonyos
+        # MaaEnd 的 cpp-algo 通过 CMAKE_MAP_IMPORTED_CONFIG_* 映射到 RelWithDebInfo，
+        # 所以发布包必须是 RelWithDebInfo 构建，且不必等测试 job（测试单独跑）
         runs-on: windows-2025
         strategy:
             matrix:
@@ -85,10 +86,10 @@ jobs:
                   -DWITH_QUICKJS_BINDING=OFF
 
             - name: Build
-              run: cmake --build build --config Release --parallel 8
+              run: cmake --build build --config RelWithDebInfo --parallel 8
 
             - name: Install
-              run: cmake --install build --prefix install --config Release
+              run: cmake --install build --prefix install --config RelWithDebInfo
 
             - name: Assert HarmonyOS artifacts
               shell: bash
